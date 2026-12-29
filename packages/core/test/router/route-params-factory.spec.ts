@@ -1,3 +1,4 @@
+import { PassThrough, Readable } from 'stream';
 import { RouteParamtypes } from '../../../common/enums/route-paramtypes.enum.js';
 import { ApplicationConfig } from '../../application-config.js';
 import { CookieSigner } from '../../helpers/cookies/cookie-signer.js';
@@ -64,6 +65,66 @@ describe('RouteParamsFactory', () => {
               ...args,
             ),
           ).toEqual(req);
+        });
+      });
+      describe('RouteParamtypes.BODY_STREAM', () => {
+        const extract = (req: object) =>
+          factory.exchangeKeyForValue(RouteParamtypes.BODY_STREAM, '', {
+            req,
+            res,
+            next,
+          });
+
+        it('returns the direct or wrapped readable without starting it', () => {
+          const raw = new PassThrough();
+          raw.end();
+          const events = raw.eventNames();
+          expect(extract(raw)).toBe(raw);
+          expect(extract({ raw })).toBe(raw);
+          expect(raw.eventNames()).toEqual(events);
+          expect(raw.readableFlowing).toBeNull();
+          expect(Readable.isDisturbed(raw)).toBe(false);
+        });
+
+        it('prefers the replacement and never falls back from a stale one', () => {
+          const raw = new PassThrough();
+          const body = new PassThrough();
+          expect(extract({ raw, body })).toBe(body);
+          body.destroy();
+          expect(() => extract({ raw, body })).toThrow('stream unavailable');
+        });
+
+        it('does not treat buffers or objects with pipe as streams', () => {
+          for (const body of [Buffer.from('body'), { pipe() {} }]) {
+            expect(() => extract({ body })).toThrow('stream unavailable');
+          }
+        });
+
+        it('rejects a partially read stream even when paused', () => {
+          const raw = new PassThrough();
+          raw.write('abc');
+          raw.read(1);
+          raw.pause();
+          expect(() => extract(raw)).toThrow('stream unavailable');
+        });
+
+        it('rejects exhausted streams including drained empty ones', async () => {
+          for (const raw of [Readable.from([]), Readable.from(['abc'])]) {
+            for await (const _ of raw) {
+            }
+            expect(() => extract(raw)).toThrow('stream unavailable');
+          }
+        });
+
+        it('rejects flowing, destroyed and aborted requests', () => {
+          const raw = new PassThrough();
+          raw.resume();
+          expect(() => extract(raw)).toThrow('stream unavailable');
+          raw.destroy();
+          expect(() => extract(raw)).toThrow('stream unavailable');
+          expect(() =>
+            extract({ raw: { aborted: true }, body: new PassThrough() }),
+          ).toThrow('stream unavailable');
         });
       });
       describe(`RouteParamtypes.BODY`, () => {

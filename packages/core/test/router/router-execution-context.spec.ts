@@ -637,6 +637,11 @@ describe('RouterExecutionContext', () => {
         const result = contextCreator.isPipeable(RouteParamtypes.NEXT);
         expect(result).toBe(false);
       });
+      it('should bypass pipes for a request body stream', () => {
+        expect(contextCreator.isPipeable(RouteParamtypes.BODY_STREAM)).toBe(
+          false,
+        );
+      });
       it('otherwise', () => {
         expect(contextCreator.isPipeable(RouteParamtypes.BODY)).toBe(true);
         expect(contextCreator.isPipeable(RouteParamtypes.RAW_BODY)).toBe(true);

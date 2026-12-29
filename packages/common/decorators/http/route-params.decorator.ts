@@ -682,6 +682,21 @@ export function Body(
 }
 
 /**
+ * Injects the unread Node.js Readable supplied as the request body by
+ * middleware or a parser, otherwise the underlying request stream.
+ * On Fastify, register a content type parser that returns its payload
+ * stream directly, including any replacement from a preParsing hook.
+ *
+ * This parameter bypasses pipes. It does not disable parsers or enforce
+ * upload limits. A consumed, flowing or unavailable stream raises an error.
+ *
+ * @publicApi
+ */
+export const BodyStream: () => ParameterDecorator = createRouteParamDecorator(
+  RouteParamtypes.BODY_STREAM,
+);
+
+/**
  * Route handler parameter decorator. Extracts the `rawBody` Buffer
  * property from the `req` object and populates the decorated parameter with that value.
  *

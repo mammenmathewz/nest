@@ -5,6 +5,7 @@ import {
 import {
   assignMetadata,
   Body,
+  BodyStream,
   Cookies,
   HostParam,
   Param,
@@ -37,6 +38,33 @@ import {
   QueryMethod,
   Unlock,
 } from '../../index.js';
+
+describe('@BodyStream', () => {
+  it('replaces only the overridden parameter and preserves inherited metadata', () => {
+    class Base {
+      upload(@Req() req: unknown, @Body() body: unknown) {}
+    }
+    class Child extends Base {
+      upload(req: unknown, @BodyStream() body: unknown) {}
+    }
+    const metadata = Reflect.getMetadata(ROUTE_ARGS_METADATA, Child, 'upload');
+    expect(metadata).toEqual({
+      [`${RouteParamtypes.REQUEST}:0`]: {
+        index: 0,
+        data: undefined,
+        pipes: [],
+      },
+      [`${RouteParamtypes.BODY_STREAM}:1`]: {
+        index: 1,
+        data: undefined,
+        pipes: [],
+      },
+    });
+    expect(
+      Reflect.getMetadata(ROUTE_ARGS_METADATA, Base, 'upload'),
+    ).toHaveProperty(`${RouteParamtypes.BODY}:1`);
+  });
+});
 
 describe('@Get', () => {
   const requestPath = 'test';

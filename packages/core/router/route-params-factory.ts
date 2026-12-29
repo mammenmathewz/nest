@@ -1,3 +1,5 @@
+import { InternalServerErrorException } from '@nestjs/common';
+import { Readable } from 'stream';
 import { IRouteParamsFactory } from './interfaces/route-params-factory.interface.js';
 import { isNil, isObject, RouteParamtypes } from '@nestjs/common/internal';
 import type { ApplicationConfig } from '../application-config.js';
@@ -48,6 +50,24 @@ export class RouteParamsFactory implements IRouteParamsFactory {
           : req.body;
       case RouteParamtypes.RAW_BODY:
         return req.rawBody;
+      case RouteParamtypes.BODY_STREAM: {
+        const raw = req.raw ?? req;
+        // A parser can expose a transformed payload even after reading raw.
+        const body = req.body;
+        const stream = body instanceof Readable ? body : raw;
+        if (
+          raw.aborted ||
+          !(stream instanceof Readable) ||
+          !stream.readable ||
+          stream.readableFlowing ||
+          Readable.isDisturbed(stream)
+        ) {
+          throw new InternalServerErrorException(
+            'Request body stream unavailable',
+          );
+        }
+        return stream as TResult;
+      }
       case RouteParamtypes.PARAM:
         return data ? req.params[data] : req.params;
       case RouteParamtypes.HOST:

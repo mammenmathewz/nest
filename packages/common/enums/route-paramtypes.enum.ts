@@ -15,4 +15,5 @@ export enum RouteParamtypes {
   ACK = 13,
   COOKIES = 14,
   SIGNED_COOKIES = 15,
+  BODY_STREAM = 16,
 }
